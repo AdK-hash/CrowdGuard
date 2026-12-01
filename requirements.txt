@@ -1,0 +1,37 @@
+# ─────────────────────────────────────────────────────────────
+# Real-Time AI Crowd Management Alerting System
+# Requirements  |  Python 3.10+
+# ─────────────────────────────────────────────────────────────
+
+# ── Core AI / Vision ──────────────────────────────────────────
+ultralytics>=8.3.0          # YOLOv8 / YOLO11 (latest Ultralytics)
+opencv-python>=4.9.0        # Video capture & drawing
+numpy>=1.26.0               # Numerical operations
+torch>=2.2.0                # PyTorch (CPU or CUDA)
+torchvision>=0.17.0
+
+# ── Tracking ──────────────────────────────────────────────────
+supervision>=0.20.0         # ByteTrack wrapper + annotation tools
+
+# ── Heatmap & Visualisation ───────────────────────────────────
+matplotlib>=3.8.0
+scipy>=1.12.0               # Gaussian smoothing for heatmap
+
+# ── Web Dashboard ─────────────────────────────────────────────
+flask>=3.0.0
+flask-socketio>=5.3.6
+eventlet>=0.36.0            # Async transport for SocketIO
+
+# ── Alert Channels ────────────────────────────────────────────
+twilio>=9.0.0               # SMS alerts
+requests>=2.31.0            # Telegram bot API
+secure-smtplib>=0.1.1       # Email (TLS)
+
+# ── Audio ─────────────────────────────────────────────────────
+pygame>=2.5.2               # Cross-platform alarm sound
+
+# ── Utilities ─────────────────────────────────────────────────
+python-dotenv>=1.0.0        # Load .env secrets
+pandas>=2.2.0               # CSV log export
+Pillow>=10.2.0              # Image utilities
+pytz>=2024.1                # Timezone-aware timestamps

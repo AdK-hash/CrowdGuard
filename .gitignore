@@ -1,0 +1,35 @@
+# Virtual environments & Python caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Local secrets
+.env
+
+# Duplicate backup directory
+Crowd/
+
+# Academic submission report (contains personal/institutional details)
+CROWDGUARD_PROJECT_REPORT.md
+CROWDGUARD_PROJECT_REPORT.pdf
+
+# Generated runtime logs, reports & video outputs
+logs/*.csv
+logs/*.html
+output.avi
+*.avi
+*.mp4
+
+# Model weight binaries (auto-downloaded at runtime)
+weights/*.pt
+weights/*.onnx
+weights/*.engine
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

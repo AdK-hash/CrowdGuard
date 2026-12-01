@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CrowdGuard – AI Crowd Management Dashboard</title>
+  <meta name="description" content="Real-time AI-powered crowd analysis, alerting, and monitoring dashboard."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/style.css"/>
+</head>
+<body>
+
+<!-- ─── HEADER ──────────────────────────────────────────────── -->
+<header class="header">
+  <div class="header-brand">
+    <span class="logo-icon">🛡️</span>
+    <span class="logo-text">CrowdGuard</span>
+  </div>
+  <div class="header-status">
+    <span class="status-dot" id="statusDot"></span>
+    <span id="statusLabel">Connecting…</span>
+  </div>
+  <div class="header-time" id="clockDisplay">--:--:--</div>
+  <button class="btn-settings" id="settingsBtn" onclick="openSettings()" title="Alert Settings">
+    ⚙ Settings
+  </button>
+</header>
+
+<!-- ─── MAIN GRID ─────────────────────────────────────────────-->
+<main class="grid-main">
+
+  <!-- LEFT: Live feed + controls -->
+  <section class="panel panel-feed">
+    <div class="panel-header">
+      <h2>Live Camera Feed</h2>
+      <div class="badge badge-live" id="fpsBadge">-- FPS</div>
+    </div>
+    <div class="feed-wrapper">
+      <img id="videoFeed" src="/video_feed" alt="Live feed"/>
+      <div class="alert-banner" id="alertBanner" style="display:none">
+        <span class="alert-icon">⚠</span>
+        <span id="alertText">Alert</span>
+      </div>
+    </div>
+    <!-- Threshold control -->
+    <div class="threshold-row">
+      <label for="threshSlider">Alert Threshold:</label>
+      <input type="range" id="threshSlider" min="1" max="100"
+             value="{{ crowd_threshold }}" oninput="updateThresholdLabel(this.value)"/>
+      <span id="threshLabel" class="thresh-label">{{ crowd_threshold }}</span>
+      <button id="applyThresh" onclick="applyThreshold()">Apply</button>
+    </div>
+  </section>
+
+  <!-- RIGHT TOP: Key metrics -->
+  <section class="panel panel-metrics">
+    <div class="panel-header"><h2>Live Metrics</h2></div>
+    <div class="metrics-grid">
+      <div class="metric-card" id="cardCount">
+        <div class="metric-value" id="metCount">0</div>
+        <div class="metric-label">People Now</div>
+        <div class="metric-sub" id="metUnique">Session: 0</div>
+      </div>
+      <div class="metric-card" id="cardDensity">
+        <div class="metric-value" id="metDensity">0.00</div>
+        <div class="metric-label">Max Density /m²</div>
+        <div class="density-bar-bg">
+          <div class="density-bar-fill" id="densityBar"></div>
+        </div>
+      </div>
+      <div class="metric-card" id="cardAlert">
+        <div class="metric-value alert-value" id="metAlert">NORMAL</div>
+        <div class="metric-label">Alert Status</div>
+        <div class="metric-sub" id="metAlertReason"></div>
+      </div>
+      <div class="metric-card" id="cardFps">
+        <div class="metric-value" id="metFps">0</div>
+        <div class="metric-label">FPS</div>
+        <div class="metric-sub">Processing</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT MIDDLE: Count trend chart -->
+  <section class="panel panel-chart">
+    <div class="panel-header">
+      <h2>People Count Trend</h2>
+      <button class="btn-small" onclick="clearChart()">Clear</button>
+    </div>
+    <div class="chart-wrapper">
+      <canvas id="countChart"></canvas>
+    </div>
+  </section>
+
+  <!-- BOTTOM LEFT: Zone density grid -->
+  <section class="panel panel-zones">
+    <div class="panel-header">
+      <h2>Zone Density Map</h2>
+      <span class="badge badge-info">{{ zone_rows }}×{{ zone_cols }} grid</span>
+    </div>
+    <div class="zone-grid" id="zoneGrid"
+         style="--zone-cols: {{ zone_cols }}; --zone-rows: {{ zone_rows }}">
+      <!-- Filled dynamically by JS -->
+    </div>
+  </section>
+
+  <!-- BOTTOM RIGHT: Alert history + export -->
+  <section class="panel panel-history">
+    <div class="panel-header">
+      <h2>Alert History</h2>
+      <a href="/api/export" class="btn-export" download>⬇ Export CSV</a>
+    </div>
+    <div class="table-wrapper">
+      <table class="alert-table" id="alertTable">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Type</th>
+            <th>Count</th>
+            <th>Zone</th>
+            <th>Severity</th>
+          </tr>
+        </thead>
+        <tbody id="alertBody">
+          <tr><td colspan="5" class="empty-row">No alerts yet.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<!-- Behavior flags toast -->
+<div id="behaviorToast" class="behavior-toast" style="display:none"></div>
+
+<!-- ─── SETTINGS MODAL ──────────────────────────────────────── -->
+<div id="settingsOverlay" class="settings-overlay" onclick="closeSettingsOnOverlay(event)">
+  <div class="settings-modal" role="dialog" aria-modal="true" aria-label="Alert Settings">
+    <div class="settings-header">
+      <h2>⚙ Alert Settings</h2>
+      <button class="settings-close" onclick="closeSettings()" aria-label="Close">✕</button>
+    </div>
+
+    <div class="settings-body">
+      <!-- SMS Section -->
+      <div class="settings-section">
+        <div class="settings-section-title">
+          <span>📱 SMS Alerts (Twilio)</span>
+          <label class="toggle-switch" title="Enable SMS Alerts">
+            <input type="checkbox" id="enableSms" onchange="toggleSmsFields()">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+        <div id="smsFields" class="settings-fields">
+          <div class="form-group">
+            <label for="toNumber">Recipient Phone Number</label>
+            <input type="tel" id="toNumber" placeholder="+91xxxxxxxxxx or +1xxxxxxxxxx"
+                   autocomplete="tel"/>
+            <span class="form-hint">Include country code (e.g. +91 for India)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-divider"></div>
+
+      <!-- Email Section -->
+      <div class="settings-section">
+        <div class="settings-section-title">
+          <span>📧 Email Alerts (SMTP)</span>
+          <label class="toggle-switch" title="Enable Email Alerts">
+            <input type="checkbox" id="enableEmail" onchange="toggleEmailFields()">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+        <div id="emailFields" class="settings-fields">
+          <div class="form-group">
+            <label for="alertEmailTo">Alert Recipient Email</label>
+            <input type="email" id="alertEmailTo" placeholder="you@example.com"
+                   autocomplete="email"/>
+          </div>
+          <div class="form-group">
+            <label for="smtpUser">Sender Gmail Address</label>
+            <input type="email" id="smtpUser" placeholder="sender@gmail.com"
+                   autocomplete="email"/>
+          </div>
+          <div class="form-group">
+            <label for="smtpPassword">Gmail App Password</label>
+            <input type="password" id="smtpPassword" placeholder="Enter app password"
+                   autocomplete="current-password"/>
+            <span class="form-hint">Use a Gmail <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">App Password</a>, not your regular password.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-footer">
+      <button class="btn-cancel" onclick="closeSettings()">Cancel</button>
+      <button class="btn-save" id="saveSettingsBtn" onclick="saveSettings()">
+        <span id="saveBtnText">💾 Save Settings</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/dashboard.js"></script>
+</body>
+</html>
